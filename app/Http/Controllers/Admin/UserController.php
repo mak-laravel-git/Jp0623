@@ -6,8 +6,11 @@ use App\Enums\RoleEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
+use App\Mail\Notices\AccountCreatedMail;
+use App\Mail\Notices\AccountSecurityMail;
 use App\Models\User;
 use App\Services\MachineCategoryService;
+use App\Services\NotificationMailer;
 use App\Support\SuperAdmin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +88,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function store(StoreUserRequest $request): RedirectResponse
+    public function store(StoreUserRequest $request, NotificationMailer $mailer): RedirectResponse
     {
         $scope = $this->scope($request);
 
@@ -110,6 +113,8 @@ class UserController extends Controller
         if ($scope === self::SCOPE_USER) {
             $this->syncOperatorProfile($user, $data);
         }
+
+        $mailer->toUser($user->email, new AccountCreatedMail($user->email, $scope === self::SCOPE_ADMIN));
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -167,7 +172,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, NotificationMailer $mailer): RedirectResponse
     {
         $scope = $this->scope($request);
         $this->ensureUserInScope($user, $scope);
@@ -191,16 +196,30 @@ class UserController extends Controller
             $data['name'] = trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? ''));
         }
 
+        $oldEmail = $user->email;
+
         $user->update(collect($data)->except([
             'roles',
             'remove_avatar',
             ...self::PROFILE_KEYS,
         ])->all());
 
+        $emailChanged = $user->wasChanged('email');
+
         $user->syncRoles([$this->forcedRole($scope)]);
 
         if ($scope === self::SCOPE_USER) {
             $this->syncOperatorProfile($user, $data);
+        }
+
+        if ($emailChanged) {
+            foreach ([$oldEmail, $user->email] as $address) {
+                $mailer->toUser($address, new AccountSecurityMail(AccountSecurityMail::EMAIL_CHANGED, $user->email));
+            }
+        }
+
+        if (isset($data['password'])) {
+            $mailer->toUser($user->email, new AccountSecurityMail(AccountSecurityMail::PASSWORD_CHANGED));
         }
 
         Inertia::flash('toast', [
@@ -213,7 +232,7 @@ class UserController extends Controller
         return redirect()->route($this->routeName($scope, 'index'));
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user, NotificationMailer $mailer): RedirectResponse
     {
         $scope = $this->scope($request);
         $this->ensureUserInScope($user, $scope);
@@ -228,8 +247,12 @@ class UserController extends Controller
             return redirect()->back();
         }
 
+        $email = $user->email;
+
         $this->deleteAvatar($user);
         $user->delete();
+
+        $mailer->toUser($email, new AccountSecurityMail(AccountSecurityMail::ACCOUNT_DELETED));
 
         Inertia::flash('toast', [
             'type' => 'success',

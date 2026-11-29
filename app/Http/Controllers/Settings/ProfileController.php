@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Mail\Notices\AccountSecurityMail;
+use App\Services\NotificationMailer;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,8 +30,10 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, NotificationMailer $mailer): RedirectResponse
     {
+        $oldEmail = $request->user()->email;
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
@@ -37,6 +41,10 @@ class ProfileController extends Controller
         }
 
         $request->user()->save();
+
+        if ($request->user()->wasChanged('email')) {
+            $mailer->toUser($oldEmail, new AccountSecurityMail(AccountSecurityMail::EMAIL_CHANGED, $request->user()->email));
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 

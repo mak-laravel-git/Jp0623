@@ -363,6 +363,15 @@ export interface AdminOfficeCoffeeFaq {
     updated_at: string;
 }
 
+export interface AdminNotificationSettings {
+    emails: string[];
+    fallback_emails: string[];
+    source: 'admin' | 'env' | 'missing';
+    queue: { waiting: number; failed: number };
+    updated_at: string | null;
+    updated_by: string | null;
+}
+
 export interface AdminMicroMarketFaq {
     id: number;
     question: string;

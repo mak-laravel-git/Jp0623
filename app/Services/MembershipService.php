@@ -18,6 +18,7 @@ class MembershipService
         private MembershipSettingsService $settings,
         private MembershipPricingService $pricing,
         private SquareClient $square,
+        private MembershipNotifier $notifier,
     ) {}
 
     public function ensureFor(User $user): OperatorMembership
@@ -107,7 +108,13 @@ class MembershipService
                 return false;
             }
 
+            $changed = (bool) $membership->auto_renew !== $autoRenew;
+
             $membership->forceFill(['auto_renew' => $autoRenew])->save();
+
+            if ($changed) {
+                $this->notifier->autoRenewChanged($membership);
+            }
 
             return true;
         });
@@ -192,7 +199,7 @@ class MembershipService
             throw PaymentFailedException::fromSquare($exception);
         }
 
-        return $this->finalizeSuccessfulPayment(
+        $paid = $this->finalizeSuccessfulPayment(
             $payment,
             $membership,
             $squarePayment,
@@ -202,6 +209,10 @@ class MembershipService
             is_string($cardLast4) ? $cardLast4 : null,
             $price,
         );
+
+        $this->notifier->paymentReceived($paid, renewal: false);
+
+        return $paid;
     }
 
     /**

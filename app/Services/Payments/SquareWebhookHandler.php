@@ -89,7 +89,7 @@ class SquareWebhookHandler
         }
 
         $wasPending = $purchase->isPending();
-        $updated = $this->purchases->applySquarePayment($purchase, $payment);
+        $updated = $this->purchases->applySquarePayment($purchase, $payment, emailFailure: true);
 
         return $wasPending && ! $updated->isPending()
             ? PaymentEvent::OUTCOME_APPLIED

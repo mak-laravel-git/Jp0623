@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import Heading from '@/components/heading';
 import AccountEmailForm from '@/components/operator/account-email-form';
+import AccountLeadAlerts from '@/components/operator/account-lead-alerts';
 import AccountPhoneForm from '@/components/operator/account-phone-form';
 import AccountProfileForm from '@/components/operator/account-profile-form';
 import PasswordForm from '@/components/password-form';
@@ -50,6 +51,12 @@ export default function AccountIndex({
                 <div className={CARD}>
                     <AccountProfileForm account={account} />
                 </div>
+
+                {account.hasProfile ? (
+                    <div className={CARD}>
+                        <AccountLeadAlerts enabled={account.leadAlerts} />
+                    </div>
+                ) : null}
 
                 <div className="grid items-start gap-4 lg:grid-cols-2">
                     <div className={CARD}>

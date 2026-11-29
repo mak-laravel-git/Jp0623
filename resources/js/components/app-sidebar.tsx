@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
+    BellRing,
     BookOpen,
     Building2,
     CircleHelp,
@@ -68,6 +69,7 @@ import adminMachineCategories from '@/routes/admin/machine-categories';
 import adminMachineFaqs from '@/routes/admin/machine-faqs';
 import adminMachines from '@/routes/admin/machines';
 import adminMicroMarketFaqs from '@/routes/admin/micro-market-faqs';
+import adminNotificationSettings from '@/routes/admin/notification-settings';
 import adminOfficeCoffeeFaqs from '@/routes/admin/office-coffee-faqs';
 import adminProducts from '@/routes/admin/products';
 import adminHeroSection from '@/routes/admin/hero-section';
@@ -392,6 +394,12 @@ export function AppSidebar() {
                 href: adminTwilioSettings.edit(),
                 icon: Settings2,
                 permissions: [PERMISSIONS.TWILIO_SETTINGS.EDIT],
+            },
+            {
+                title: 'Email notifications',
+                href: adminNotificationSettings.edit(),
+                icon: BellRing,
+                permissions: [PERMISSIONS.NOTIFICATION_SETTINGS.EDIT],
             },
             {
                 title: 'Billing & Membership',

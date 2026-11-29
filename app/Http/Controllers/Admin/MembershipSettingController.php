@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MembershipSetting\UpdateMembershipSettingRequest;
+use App\Jobs\NotifyMembersOfPriceChange;
 use App\Models\MembershipCustomPrice;
 use App\Models\OperatorMembership;
 use App\Services\MembershipSettingsService;
@@ -62,7 +63,17 @@ class MembershipSettingController extends Controller
 
     public function update(UpdateMembershipSettingRequest $request): RedirectResponse
     {
-        $this->settings->update($request->validated());
+        $before = $this->settings->current();
+        $oldMode = (string) $before->mode;
+        $oldPrice = (int) $before->monthly_price;
+
+        $after = $this->settings->update($request->validated());
+
+        $changed = $oldMode !== $after->mode || $oldPrice !== (int) $after->monthly_price;
+
+        if ($changed && $request->boolean('notify_members')) {
+            NotifyMembersOfPriceChange::dispatch($oldMode, $oldPrice, (string) $after->mode, (int) $after->monthly_price);
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',

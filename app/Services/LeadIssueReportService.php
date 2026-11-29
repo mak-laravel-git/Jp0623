@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\LeadIssueCategory;
 use App\Enums\LeadIssueStatus;
 use App\Mail\LeadIssueReportedMail;
+use App\Mail\Notices\LeadReturnReceivedMail;
+use App\Mail\Notices\LeadReturnRejectedMail;
 use App\Models\CoffeeServiceRequest;
 use App\Models\LeadIssueReport;
 use App\Models\LeadPurchase;
@@ -12,10 +14,7 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
  * Operators send a purchased lead back to the admin with a written reason; the admin approves or rejects it.
@@ -23,7 +22,10 @@ use Throwable;
  */
 class LeadIssueReportService
 {
-    public function __construct(private LeadIssueSettingsService $settings) {}
+    public function __construct(
+        private LeadIssueSettingsService $settings,
+        private NotificationMailer $mailer,
+    ) {}
 
     /**
      * @return LengthAwarePaginator<int, LeadIssueReport>
@@ -133,7 +135,9 @@ class LeadIssueReportService
             ]);
         });
 
-        $this->notifyAdmin($report);
+        // A missing address or a mail failure never undoes the saved request.
+        $this->mailer->toAdmins(new LeadIssueReportedMail($report), config('leads.issue_notification_email'));
+        $this->mailer->toUser($operator->email, new LeadReturnReceivedMail((string) $report->lead_reference));
 
         return $report;
     }
@@ -150,33 +154,18 @@ class LeadIssueReportService
             'resolved_at' => now(),
         ]);
 
+        if ($status === LeadIssueStatus::REJECTED) {
+            $this->mailer->toUser($report->user?->email, new LeadReturnRejectedMail(
+                reference: (string) $report->lead_reference,
+                note: trim($note),
+            ));
+        }
+
         return $report->refresh();
     }
 
     private function leadReference(LeadPurchase $purchase, Model $lead): string
     {
         return LeadService::publicIdFor($purchase->leadable_type, (int) $lead->getKey());
-    }
-
-    /**
-     * A missing address or a mail failure must never undo the saved request.
-     */
-    private function notifyAdmin(LeadIssueReport $report): void
-    {
-        $recipient = config('leads.issue_notification_email');
-
-        if (! is_string($recipient) || trim($recipient) === '') {
-            Log::warning('Lead return request saved but no notification email is configured (LEAD_ISSUE_NOTIFICATION_EMAIL).', [
-                'report_id' => $report->id,
-            ]);
-
-            return;
-        }
-
-        try {
-            Mail::to($recipient)->queue(new LeadIssueReportedMail($report));
-        } catch (Throwable $exception) {
-            report($exception);
-        }
     }
 }

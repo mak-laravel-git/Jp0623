@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\AccountEmailOtpMail;
+use App\Mail\Notices\AccountSecurityMail;
 use App\Models\User;
 use App\Support\AccountOtp;
 use App\Support\PhoneNumber;
@@ -20,7 +21,10 @@ use Throwable;
  */
 class OperatorAccountService
 {
-    public function __construct(private TwilioSmsService $sms) {}
+    public function __construct(
+        private TwilioSmsService $sms,
+        private NotificationMailer $mailer,
+    ) {}
 
     /**
      * A new phone number is confirmed by SMS code when Twilio is set up,
@@ -72,6 +76,8 @@ class OperatorAccountService
     {
         $this->ensureCodeMatches($user, AccountOtp::EMAIL, $email, $code);
 
+        $oldEmail = $user->email;
+
         DB::transaction(function () use ($user, $email): void {
             // A reset link sent to the old address must stop working.
             Password::broker()->deleteToken($user);
@@ -81,6 +87,9 @@ class OperatorAccountService
         });
 
         AccountOtp::forget($user, AccountOtp::EMAIL);
+
+        // The old address hears about it, in case the change was not the owner's.
+        $this->mailer->toUser($oldEmail, new AccountSecurityMail(AccountSecurityMail::EMAIL_CHANGED, $email));
     }
 
     /**
@@ -118,9 +127,14 @@ class OperatorAccountService
             $this->ensureCodeMatches($user, AccountOtp::PHONE, (string) PhoneNumber::toE164($phone), (string) $code);
         }
 
-        $user->operatorProfile?->update(['phone' => $phone]);
+        $profile = $user->operatorProfile;
+        $profile?->update(['phone' => $phone]);
 
         AccountOtp::forget($user, AccountOtp::PHONE);
+
+        if ($profile?->wasChanged('phone')) {
+            $this->mailer->toUser($user->email, new AccountSecurityMail(AccountSecurityMail::PHONE_CHANGED, $phone));
+        }
     }
 
     /**

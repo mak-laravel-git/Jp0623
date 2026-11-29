@@ -56,6 +56,7 @@ class LeadRefund extends Model
         'square_status',
         'idempotency_key',
         'failure_message',
+        'failure_notified_at',
         'lead_action',
         'admin_note',
     ];
@@ -104,6 +105,7 @@ class LeadRefund extends Model
             'total_amount' => 'integer',
             'credit_amount' => 'integer',
             'card_amount' => 'integer',
+            'failure_notified_at' => 'datetime',
         ];
     }
 }

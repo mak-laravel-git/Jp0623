@@ -176,11 +176,12 @@ test('the inquiry is saved without an email when no notification address is conf
         ->assertRedirect();
 
     expect(RouteListingInquiry::query()->count())->toBe(1);
-    Mail::assertNothingQueued();
+    // The member still gets a confirmation; only the notice to the business is skipped.
+    Mail::assertNotQueued(RouteInquiryReceivedMail::class);
 });
 
 test('an email failure does not remove the saved inquiry', function () {
-    Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('Mail server unavailable'));
+    Mail::shouldReceive('to')->atLeast()->once()->andThrow(new RuntimeException('Mail server unavailable'));
 
     $listing = RouteListing::factory()->create();
 

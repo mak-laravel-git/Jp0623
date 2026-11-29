@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Operator\SendAccountEmailCodeRequest;
 use App\Http\Requests\Operator\SendAccountPhoneCodeRequest;
 use App\Http\Requests\Operator\UpdateAccountEmailRequest;
+use App\Http\Requests\Operator\UpdateAccountLeadAlertsRequest;
 use App\Http\Requests\Operator\UpdateAccountPhoneRequest;
 use App\Http\Requests\Operator\UpdateAccountRequest;
 use App\Http\Requests\Operator\UpdateLocationRequest;
@@ -83,6 +84,15 @@ class AccountController extends Controller
         $accounts->changePhone($request->user(), $request->validated('phone'), $request->validated('code'));
 
         return $this->saved('Phone updated.');
+    }
+
+    public function updateLeadAlerts(UpdateAccountLeadAlertsRequest $request): RedirectResponse
+    {
+        $enabled = $request->boolean('email_lead_alerts');
+
+        $request->user()->operatorProfile->update(['email_lead_alerts' => $enabled]);
+
+        return $this->saved($enabled ? 'New lead emails are on.' : 'New lead emails are off.');
     }
 
     /**

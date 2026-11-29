@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Mail\Notices\AccountSecurityMail;
+use App\Services\NotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -49,11 +51,13 @@ class SecurityController extends Controller implements HasMiddleware
     /**
      * Update the user's password.
      */
-    public function update(PasswordUpdateRequest $request): RedirectResponse
+    public function update(PasswordUpdateRequest $request, NotificationMailer $mailer): RedirectResponse
     {
         $request->user()->update([
             'password' => $request->password,
         ]);
+
+        $mailer->toUser($request->user()->email, new AccountSecurityMail(AccountSecurityMail::PASSWORD_CHANGED));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

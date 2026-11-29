@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'terms_accepted_at',
     'email_code_confirmed_at',
     'trial_started_at',
+    'email_lead_alerts',
 ])]
 class OperatorProfile extends Model
 {
@@ -50,6 +51,7 @@ class OperatorProfile extends Model
     {
         return [
             'owns_machines' => 'boolean',
+            'email_lead_alerts' => 'boolean',
             'machine_types' => 'array',
             'primary_city_changes' => 'array',
             'latitude' => 'decimal:7',

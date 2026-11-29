@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OperatorSmsStatus;
+use App\Jobs\NotifyNearbyOperatorsByEmail;
 use App\Jobs\NotifyNearbyOperatorsOfLead;
 use App\Models\CoffeeServiceRequest;
 use App\Models\LeadPurchase;
@@ -93,6 +94,7 @@ class CoffeeServiceRequestService
 
         if ($wasPricedOnCreate) {
             NotifyNearbyOperatorsOfLead::dispatch('coffee', $coffeeServiceRequest->id);
+            NotifyNearbyOperatorsByEmail::dispatch('coffee', $coffeeServiceRequest->id);
         }
 
         return $coffeeServiceRequest;
@@ -128,6 +130,7 @@ class CoffeeServiceRequestService
 
         if ($becamePriced) {
             NotifyNearbyOperatorsOfLead::dispatch('coffee', $coffeeServiceRequest->id);
+            NotifyNearbyOperatorsByEmail::dispatch('coffee', $coffeeServiceRequest->id);
         }
 
         return $coffeeServiceRequest->refresh();

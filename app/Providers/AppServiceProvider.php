@@ -8,6 +8,7 @@ use App\Models\VendingRequest;
 use App\Services\Payments\SquareSettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -34,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Square credentials saved in the admin dashboard take priority over .env.
         $this->app->make(SquareSettingsService::class)->apply();
+
+        // Text typed by people is shown as text in emails, never as a Markdown link or HTML.
+        Markdown::withSecuredEncoding();
 
         Relation::morphMap([
             'vending' => VendingRequest::class,

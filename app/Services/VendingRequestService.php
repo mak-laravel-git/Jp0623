@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OperatorSmsStatus;
+use App\Jobs\NotifyNearbyOperatorsByEmail;
 use App\Jobs\NotifyNearbyOperatorsOfLead;
 use App\Models\LeadPurchase;
 use App\Models\VendingRequest;
@@ -103,6 +104,7 @@ class VendingRequestService
 
         if ($wasPricedOnCreate) {
             NotifyNearbyOperatorsOfLead::dispatch('vending', $vendingRequest->id);
+            NotifyNearbyOperatorsByEmail::dispatch('vending', $vendingRequest->id);
         }
 
         return $vendingRequest;
@@ -138,6 +140,7 @@ class VendingRequestService
 
         if ($becamePriced) {
             NotifyNearbyOperatorsOfLead::dispatch('vending', $vendingRequest->id);
+            NotifyNearbyOperatorsByEmail::dispatch('vending', $vendingRequest->id);
         }
 
         return $vendingRequest->refresh();

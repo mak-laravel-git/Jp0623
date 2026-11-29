@@ -23,6 +23,7 @@ class UpdateMembershipSettingRequest extends FormRequest
             'mode' => ['required', 'string', Rule::in(MembershipSetting::MODES)],
             'monthly_price' => ['required', 'integer', 'min:1', 'max:999999'],
             'grace_days' => ['nullable', 'integer', 'min:0', 'max:90'],
+            'notify_members' => ['nullable', 'boolean'],
         ];
     }
 
