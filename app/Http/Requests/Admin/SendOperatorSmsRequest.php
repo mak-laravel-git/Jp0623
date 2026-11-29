@@ -20,6 +20,7 @@ class SendOperatorSmsRequest extends FormRequest
             'operator_ids' => ['required', 'array', 'min:1'],
             'operator_ids.*' => ['integer', 'distinct', 'exists:operator_profiles,id'],
             'message' => ['required', 'string', 'min:1', 'max:1600'],
+            'reference_key' => ['nullable', 'string', 'regex:/^(vending|coffee):\d+$/'],
         ];
     }
 

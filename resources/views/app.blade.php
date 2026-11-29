@@ -59,6 +59,16 @@
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
     @php($seo = $page['props']['seo'] ?? null)
+    {{-- Link previews (SMS, chat apps) read these from the server-rendered HTML --}}
+    @if (! empty($seo['title']))
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="{{ config('seo.site_name') }}">
+        <meta property="og:title" content="{{ $seo['title'] }}">
+        @if (! empty($seo['description']))
+            <meta property="og:description" content="{{ $seo['description'] }}">
+        @endif
+        <meta property="og:url" content="{{ $seo['canonical'] }}">
+    @endif
     <x-inertia::head>
         <title>{{ $seo['title'] ?? config('app.name', 'Laravel') }}</title>
         @if (! empty($seo['description']))

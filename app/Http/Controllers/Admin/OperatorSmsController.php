@@ -58,6 +58,7 @@ class OperatorSmsController extends Controller
                 'body' => $template->body,
             ])->values()->all(),
             'twilioEnabled' => $this->twilio->isEnabled(),
+            'messageLink' => $this->operatorSms->messageLink((string) $request->query('reference_key', '')),
             'filters' => [
                 'search' => $search,
                 'range' => $range,
@@ -75,6 +76,7 @@ class OperatorSmsController extends Controller
         $count = $this->operatorSms->queueSend(
             array_map('intval', $request->validated('operator_ids')),
             $request->validated('message'),
+            $request->validated('reference_key'),
         );
 
         Inertia::flash('toast', [

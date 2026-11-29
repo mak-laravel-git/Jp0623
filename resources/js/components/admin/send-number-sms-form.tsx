@@ -61,7 +61,7 @@ export function SendNumberSmsForm() {
                     }
                     rows={3}
                     maxLength={1600}
-                    placeholder="Vending Machine Location Services: … Reply STOP to opt out."
+                    placeholder="Vending Machine Location Services: … {{link}} Text STOP to opt out."
                 />
                 <InputError message={form.errors.message} />
             </div>

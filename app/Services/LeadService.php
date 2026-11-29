@@ -9,8 +9,10 @@ use App\Models\OperatorProfile;
 use App\Models\User;
 use App\Models\VendingRequest;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -190,6 +192,47 @@ class LeadService
     }
 
     /**
+     * The website link to one lead, as sent in SMS messages.
+     */
+    public static function listingUrl(string $source, int $id): string
+    {
+        return route('lead-listings.show', ['listing' => self::publicIdFor($source, $id)]);
+    }
+
+    /**
+     * The link to a lead only while it is available for purchase, otherwise null.
+     */
+    public function availableListingUrl(string $source, int $id): ?string
+    {
+        return $this->findListed($source, $id) === null ? null : self::listingUrl($source, $id);
+    }
+
+    /**
+     * What anyone with the link may see about an available lead. No business name,
+     * address, contact details or price. Null when the lead is not available.
+     *
+     * @return array{id: string, type: string, city: string, st: string, people: int|null, wants: string, listed: string}|null
+     */
+    public function publicListing(string $publicId): ?array
+    {
+        if (preg_match('/^([VC])-(\d{1,18})$/', $publicId, $matches) !== 1) {
+            return null;
+        }
+
+        $source = $matches[1] === 'C' ? self::SOURCE_COFFEE : self::SOURCE_VENDING;
+        $lead = $this->findListed($source, (int) $matches[2]);
+
+        if ($lead === null) {
+            return null;
+        }
+
+        return Arr::only(
+            $this->mapAvailable($lead, null),
+            ['id', 'type', 'city', 'st', 'people', 'wants', 'listed'],
+        );
+    }
+
+    /**
      * Listed leads that nobody holds: leads are exclusive, so a lead with a
      * pending or paid purchase (from any operator) is no longer available.
      *
@@ -206,10 +249,7 @@ class LeadService
                 ->pluck('leadable_id');
 
             $leads = $leads->concat(
-                $this->modelClass($source)::query()
-                    ->whereIn('status', self::LISTED_STATUSES)
-                    ->whereNotNull('price')
-                    ->where('price', '>=', 1)
+                $this->listedQuery($source)
                     ->whereNotIn('id', $heldIds)
                     ->latest()
                     ->limit(200)
@@ -218,6 +258,30 @@ class LeadService
         }
 
         return $leads;
+    }
+
+    /**
+     * Priced leads in a status that is open for purchase, sold or not.
+     *
+     * @return Builder<Model>
+     */
+    private function listedQuery(string $source): Builder
+    {
+        return $this->modelClass($source)::query()
+            ->whereIn('status', self::LISTED_STATUSES)
+            ->whereNotNull('price')
+            ->where('price', '>=', 1);
+    }
+
+    private function findListed(string $source, int $id): ?Model
+    {
+        $isHeld = LeadPurchase::query()
+            ->holdingLead()
+            ->where('leadable_type', $source)
+            ->where('leadable_id', $id)
+            ->exists();
+
+        return $isHeld ? null : $this->listedQuery($source)->find($id);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\CoffeeServiceRequest;
 use App\Models\OperatorProfile;
 use App\Models\User;
 use App\Models\VendingRequest;
+use App\Support\SmsTemplateRenderer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,22 @@ class AdminOperatorSmsService
     public function __construct(
         private NearbyOperatorLocator $locator,
         private TwilioSmsService $twilio,
+        private LeadService $leads,
     ) {}
+
+    /**
+     * What {{link}} becomes in a manual message: the selected lead's page while it is available, otherwise the home page.
+     */
+    public function messageLink(?string $referenceKey): string
+    {
+        $url = null;
+
+        if (preg_match('/^(vending|coffee):(\d{1,18})$/', (string) $referenceKey, $matches) === 1) {
+            $url = $this->leads->availableListingUrl($matches[1], (int) $matches[2]);
+        }
+
+        return $url ?? route('home');
+    }
 
     /**
      * @return list<array{
@@ -127,9 +143,9 @@ class AdminOperatorSmsService
     /**
      * @param  list<int>  $operatorProfileIds
      */
-    public function queueSend(array $operatorProfileIds, string $message): int
+    public function queueSend(array $operatorProfileIds, string $message, ?string $referenceKey = null): int
     {
-        $message = trim($message);
+        $message = $this->fillLink(trim($message), $referenceKey);
 
         if ($message === '') {
             throw ValidationException::withMessages([
@@ -171,7 +187,7 @@ class AdminOperatorSmsService
         }
 
         try {
-            $result = $this->twilio->send($toE164, trim($message));
+            $result = $this->twilio->send($toE164, $this->fillLink(trim($message)));
         } catch (RequestException $exception) {
             $reason = $exception->response->json('message') ?? 'HTTP '.$exception->response->status();
 
@@ -189,6 +205,15 @@ class AdminOperatorSmsService
             'to_last4' => substr($toE164, -4),
             'sid' => $result['sid'],
         ]);
+    }
+
+    private function fillLink(string $message, ?string $referenceKey = null): string
+    {
+        if (! str_contains($message, '{link}')) {
+            return $message;
+        }
+
+        return SmsTemplateRenderer::replace($message, ['link' => $this->messageLink($referenceKey)]);
     }
 
     /**

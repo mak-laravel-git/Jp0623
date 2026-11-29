@@ -141,7 +141,7 @@ test('nearby operators within 100 miles receive twilio sms for a vending lead', 
     ]);
 
     SmsTemplate::factory()->autoVending()->create([
-        'body' => 'TEMPLATE VENDING {{business_name}} {{phone}}',
+        'body' => 'TEMPLATE VENDING {{business_name}} {{phone}} {{link}}',
         'is_active' => true,
     ]);
 
@@ -171,12 +171,13 @@ test('nearby operators within 100 miles receive twilio sms for a vending lead', 
 
     Http::assertSentCount(1);
 
-    Http::assertSent(function ($request): bool {
+    Http::assertSent(function ($request) use ($lead): bool {
         return $request->url() === 'https://api.twilio.com/2010-04-01/Accounts/ACtestsid/Messages.json'
             && $request['To'] === '+17135550100'
             && $request['From'] === '+15005550006'
             && str_contains((string) $request['Body'], 'TEMPLATE VENDING Riverside Logistics')
-            && str_contains((string) $request['Body'], '(555) 555-5555');
+            && str_contains((string) $request['Body'], '(555) 555-5555')
+            && str_ends_with((string) $request['Body'], url('/l/V-'.$lead->id));
     });
 
     $lead->refresh();
@@ -193,7 +194,7 @@ test('nearby operators within 100 miles receive twilio sms for a coffee lead', f
     ]);
 
     SmsTemplate::factory()->autoCoffee()->create([
-        'body' => 'TEMPLATE COFFEE {{business_name}}',
+        'body' => 'TEMPLATE COFFEE {{business_name}} {{link}}',
         'is_active' => true,
     ]);
 
@@ -216,9 +217,9 @@ test('nearby operators within 100 miles receive twilio sms for a coffee lead', f
 
     Http::assertSentCount(1);
 
-    Http::assertSent(function ($request): bool {
+    Http::assertSent(function ($request) use ($lead): bool {
         return $request['To'] === '+17135550101'
-            && str_contains((string) $request['Body'], 'TEMPLATE COFFEE Harbor Offices');
+            && str_contains((string) $request['Body'], 'TEMPLATE COFFEE Harbor Offices '.url('/l/C-'.$lead->id));
     });
 
     $lead->refresh();

@@ -48,6 +48,7 @@ use App\Http\Controllers\Frontend\ContactController;
 use App\Http\Controllers\Frontend\ContactMessageController;
 use App\Http\Controllers\Frontend\HomeController;
 use App\Http\Controllers\Frontend\IndustriesController;
+use App\Http\Controllers\Frontend\LeadListingController;
 use App\Http\Controllers\Frontend\LegalController;
 use App\Http\Controllers\Frontend\MachinesController;
 use App\Http\Controllers\Frontend\MicroMarketsController;
@@ -104,6 +105,12 @@ Route::get('/legal/{page}', [LegalController::class, 'show'])
     ->name('legal.show');
 Route::get('/industries', [IndustriesController::class, 'index'])->name('industries');
 Route::get('/industries/{industry}', [IndustriesController::class, 'show'])->name('industries.show');
+
+// Public teaser of one lead, linked from operator SMS messages. Short path to keep the SMS short.
+Route::get('/l/{listing}', [LeadListingController::class, 'show'])
+    ->where('listing', '[VC]-[0-9]+')
+    ->middleware('throttle:60,1,lead-listing')
+    ->name('lead-listings.show');
 
 Route::get('/register/location-suggest', LocationSuggestController::class)
     ->middleware('throttle:60,1')

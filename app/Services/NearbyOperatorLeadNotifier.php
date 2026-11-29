@@ -29,7 +29,7 @@ class NearbyOperatorLeadNotifier
         }
 
         $template = $this->templates->activeFor(SmsTemplatePurpose::AUTO_VENDING);
-        $fallback = 'New vending lead near you: {{business_name}}, {{location}}. Contact {{contact_name}} at {{phone}}.';
+        $fallback = 'New vending lead near you: {{business_name}}, {{location}}. Contact {{contact_name}} at {{phone}}. {{link}}';
         $message = SmsTemplateRenderer::forVendingRequest(
             $template?->body ?? $fallback,
             $request,
@@ -54,7 +54,7 @@ class NearbyOperatorLeadNotifier
         }
 
         $template = $this->templates->activeFor(SmsTemplatePurpose::AUTO_COFFEE);
-        $fallback = 'New coffee service lead near you: {{business_name}}, {{location}}. Contact {{contact_name}} at {{phone}}.';
+        $fallback = 'New coffee service lead near you: {{business_name}}, {{location}}. Contact {{contact_name}} at {{phone}}. {{link}}';
         $message = SmsTemplateRenderer::forCoffeeServiceRequest(
             $template?->body ?? $fallback,
             $request,

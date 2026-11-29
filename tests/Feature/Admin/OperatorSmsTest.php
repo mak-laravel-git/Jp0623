@@ -257,3 +257,68 @@ test('sending to a typed number is refused while twilio is switched off', functi
 
     Http::assertNothingSent();
 });
+
+test('the website link in a queued sms points to the selected lead', function () {
+    Queue::fake();
+    $operator = OperatorProfile::factory()->create(['phone' => '(713) 555-0100']);
+    $lead = VendingRequest::factory()->create(['price' => 150]);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.operator-sms.send'), [
+            'operator_ids' => [$operator->id],
+            'message' => "New location\n{{link}}",
+            'reference_key' => 'vending:'.$lead->id,
+        ])
+        ->assertSessionHasNoErrors();
+
+    Queue::assertPushed(
+        SendAdminOperatorSms::class,
+        fn (SendAdminOperatorSms $job): bool => $job->message === "New location\n".url('/l/V-'.$lead->id),
+    );
+});
+
+test('the website link falls back to the home page without an available lead', function (bool $hasUnpricedReference) {
+    Queue::fake();
+    $operator = OperatorProfile::factory()->create(['phone' => '(713) 555-0100']);
+    $referenceKey = $hasUnpricedReference
+        ? 'vending:'.VendingRequest::factory()->create(['price' => null])->id
+        : null;
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.operator-sms.send'), [
+            'operator_ids' => [$operator->id],
+            'message' => 'See {{link}}',
+            'reference_key' => $referenceKey,
+        ])
+        ->assertSessionHasNoErrors();
+
+    Queue::assertPushed(
+        SendAdminOperatorSms::class,
+        fn (SendAdminOperatorSms $job): bool => $job->message === 'See '.route('home'),
+    );
+})->with(['no reference lead' => false, 'unpriced reference lead' => true]);
+
+test('the send page shows what the website link will be', function () {
+    $lead = VendingRequest::factory()->create(['price' => 150]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.operator-sms.index', ['reference_key' => 'vending:'.$lead->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('messageLink', url('/l/V-'.$lead->id)));
+});
+
+test('the website link works in an sms to a typed number', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.twilio.com/*' => Http::response(['sid' => 'SMlink', 'status' => 'queued'], 201),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.operator-sms.send-number'), [
+            'phone_number' => '+17135550100',
+            'message' => 'Visit {{link}}',
+        ])
+        ->assertSessionHasNoErrors();
+
+    Http::assertSent(fn ($request): bool => $request['Body'] === 'Visit '.route('home'));
+});

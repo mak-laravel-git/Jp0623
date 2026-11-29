@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Search, Send } from 'lucide-react';
+import { Link as LinkIcon, Search, Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { OperatorSmsTabs } from '@/components/admin/operator-sms-tabs';
@@ -85,6 +85,7 @@ interface OperatorSmsIndexProps {
     rangeOptions: RangeOption[];
     manualTemplates: ManualTemplate[];
     twilioEnabled: boolean;
+    messageLink: string;
     filters: Filters;
 }
 
@@ -96,6 +97,7 @@ export default function OperatorSmsIndex({
     rangeOptions,
     manualTemplates,
     twilioEnabled,
+    messageLink,
     filters,
 }: OperatorSmsIndexProps) {
     const { can } = usePermission();
@@ -214,6 +216,7 @@ export default function OperatorSmsIndex({
         form.transform((data) => ({
             ...data,
             operator_ids: Array.from(selected),
+            reference_key: referenceKey === 'none' ? null : referenceKey,
         }));
 
         form.post(operatorSms.send().url, {
@@ -562,7 +565,26 @@ export default function OperatorSmsIndex({
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="sms-message">Message</Label>
+                            <div className="flex items-center justify-between gap-2">
+                                <Label htmlFor="sms-message">Message</Label>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={form.data.message.includes(
+                                        '{{link}}',
+                                    )}
+                                    onClick={() =>
+                                        form.setData(
+                                            'message',
+                                            `${form.data.message.trimEnd()} {{link}}`.trimStart(),
+                                        )
+                                    }
+                                >
+                                    <LinkIcon className="h-4 w-4" />
+                                    Add website link
+                                </Button>
+                            </div>
                             <Textarea
                                 id="sms-message"
                                 value={form.data.message}
@@ -574,6 +596,11 @@ export default function OperatorSmsIndex({
                                 maxLength={1600}
                                 placeholder="Write the SMS operators will receive…"
                             />
+                            {form.data.message.includes('{{link}}') && (
+                                <p className="text-xs break-all text-muted-foreground">
+                                    {'{{link}}'} will be sent as {messageLink}
+                                </p>
+                            )}
                             {form.errors.message && (
                                 <p className="text-sm text-destructive">
                                     {form.errors.message}

@@ -84,7 +84,8 @@ class SmsTemplateController extends Controller
             'When a public vending or coffee form is submitted, operators within '.$this->twilioSettings->leadRadiusMiles().' miles receive an SMS.',
             'Create one active Auto — Vending template and one active Auto — Coffee template. Activating a new auto template turns the previous one off.',
             'Create Manual templates for ready-made messages on the Send SMS tab. Admins can pick a template or type a custom message.',
-            'Use placeholders like {{business_name}}, {{contact_name}}, {{phone}}, {{email}}, {{location}}, and {{lead_type}}.',
+            'Use placeholders like {{business_name}}, {{contact_name}}, {{phone}}, {{email}}, {{location}}, {{lead_type}}, and {{link}}.',
+            '{{link}} adds a website link: the lead\'s own page when the message is about an available lead, otherwise the home page.',
             'Keep messages short. Twilio SMS works best under about 160 characters per segment.',
         ];
     }
