@@ -3,11 +3,8 @@ import { useForm } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
-import {
-    LocationAutocomplete
-    
-} from '@/components/location/location-autocomplete';
-import type {LocationSuggestion} from '@/components/location/location-autocomplete';
+import { LocationAutocomplete } from '@/components/location/location-autocomplete';
+import type { LocationSuggestion } from '@/components/location/location-autocomplete';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -20,7 +17,9 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { savedLeadLocation } from '@/lib/lead-location';
 import { cn } from '@/lib/utils';
+import type { AdminVendingRequest } from '@/types/admin';
 
 type VendingRequestFormProps = {
     action: UrlMethodPair;
@@ -31,8 +30,22 @@ type VendingRequestFormProps = {
     machineCounts: string[];
     existingVending: string[];
     yesNoOptions: string[];
+    /** The lead being edited. Without it the form creates a new request. */
+    lead?: AdminVendingRequest;
     onCancel?: () => void;
 };
+
+function toCoordinate(value: string | null | undefined): number | null {
+    return value === null || value === undefined ? null : Number(value);
+}
+
+function submitLabel(processing: boolean, isEditing: boolean): string {
+    if (processing) {
+        return 'Saving…';
+    }
+
+    return isEditing ? 'Save changes' : 'Create request';
+}
 
 export function VendingRequestForm({
     action,
@@ -43,39 +56,46 @@ export function VendingRequestForm({
     machineCounts,
     existingVending,
     yesNoOptions,
+    lead,
     onCancel,
 }: VendingRequestFormProps) {
+    const isEditing = lead !== undefined;
     const form = useForm(action, {
-        location_type: locationTypes[0] ?? '',
-        location_type_note: '',
-        business_name: '',
-        address_or_zip: '',
-        address: null as string | null,
-        city: '',
-        state: '',
-        postal_code: null as string | null,
-        latitude: null as number | null,
-        longitude: null as number | null,
-        employees_on_site: '' as string | number | null,
-        daily_visitors: '' as string | number | null,
-        placement: placements[0] ?? 'Inside',
-        space_notes: '',
-        food_on_site: yesNoOptions[1] ?? 'No',
-        comparing_quotes: yesNoOptions[1] ?? 'No',
-        machine_interests: [] as string[],
-        machine_count: machineCounts[0] ?? '1',
-        existing_vending: existingVending[0] ?? 'No',
-        switch_reason: '',
-        contact_name: '',
-        job_title: '',
-        email: '',
-        phone: '',
+        location_type: lead?.location_type ?? locationTypes[0] ?? '',
+        location_type_note: lead?.location_type_note ?? '',
+        business_name: lead?.business_name ?? '',
+        address_or_zip: lead?.address_or_zip ?? '',
+        address: lead?.address ?? (null as string | null),
+        city: lead?.city ?? '',
+        state: lead?.state ?? '',
+        postal_code: lead?.postal_code ?? (null as string | null),
+        latitude: toCoordinate(lead?.latitude),
+        longitude: toCoordinate(lead?.longitude),
+        employees_on_site: (lead?.employees_on_site ?? '') as
+            string | number | null,
+        daily_visitors: (lead?.daily_visitors ?? '') as string | number | null,
+        placement: lead?.placement ?? placements[0] ?? 'Inside',
+        space_notes: lead?.space_notes ?? '',
+        food_on_site: lead?.food_on_site ?? yesNoOptions[1] ?? 'No',
+        comparing_quotes: lead?.comparing_quotes ?? yesNoOptions[1] ?? 'No',
+        machine_interests: lead?.machine_interests ?? ([] as string[]),
+        machine_count: lead?.machine_count ?? machineCounts[0] ?? '1',
+        existing_vending: lead?.existing_vending ?? existingVending[0] ?? 'No',
+        switch_reason: lead?.switch_reason ?? '',
+        contact_name: lead?.contact_name ?? '',
+        job_title: lead?.job_title ?? '',
+        email: lead?.email ?? '',
+        phone: lead?.phone ?? '',
         price: defaultPrice,
     });
 
-    const [locationQuery, setLocationQuery] = useState('');
+    const [locationQuery, setLocationQuery] = useState(
+        lead?.address_or_zip ?? '',
+    );
     const [selectedLocation, setSelectedLocation] =
-        useState<LocationSuggestion | null>(null);
+        useState<LocationSuggestion | null>(() =>
+            savedLeadLocation(lead, lead?.address_or_zip),
+        );
 
     const isSwitching = form.data.existing_vending !== 'No';
     const isOtherLocationType = form.data.location_type === 'Other';
@@ -118,7 +138,8 @@ export function VendingRequestForm({
                     ? null
                     : Number(data.daily_visitors),
             switch_reason: isSwitching ? data.switch_reason : null,
-            price: Number(data.price),
+            // The price of an existing lead is changed on its details page.
+            price: isEditing ? undefined : Number(data.price),
         }));
         form.submit({ preserveScroll: true });
     }
@@ -185,7 +206,8 @@ export function VendingRequestForm({
                                 maxLength={500}
                                 placeholder="e.g. Car dealership service lounge"
                                 aria-invalid={!!form.errors.location_type_note}
-                                required
+                                // Leads from the website have no note.
+                                required={!isEditing}
                             />
                             <InputError
                                 message={form.errors.location_type_note}
@@ -194,20 +216,25 @@ export function VendingRequestForm({
                     )}
                 </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="price">Lead price (USD)</Label>
-                    <Input
-                        id="price"
-                        type="number"
-                        min={1}
-                        value={form.data.price}
-                        onChange={(e) =>
-                            form.setData('price', Number(e.target.value) || 0)
-                        }
-                        aria-invalid={form.invalid('price')}
-                    />
-                    <InputError message={form.errors.price} />
-                </div>
+                {isEditing ? null : (
+                    <div className="grid gap-2">
+                        <Label htmlFor="price">Lead price (USD)</Label>
+                        <Input
+                            id="price"
+                            type="number"
+                            min={1}
+                            value={form.data.price}
+                            onChange={(e) =>
+                                form.setData(
+                                    'price',
+                                    Number(e.target.value) || 0,
+                                )
+                            }
+                            aria-invalid={form.invalid('price')}
+                        />
+                        <InputError message={form.errors.price} />
+                    </div>
+                )}
 
                 <div className="grid gap-2 sm:col-span-2">
                     <LocationAutocomplete
@@ -215,11 +242,12 @@ export function VendingRequestForm({
                         value={locationQuery}
                         selected={selectedLocation}
                         onQueryChange={(value) => {
-                            setLocationQuery(value);
-
                             if (selectedLocation) {
                                 applyLocation(null);
                             }
+
+                            // After clearing, so the typed text is kept.
+                            setLocationQuery(value);
                         }}
                         onSelect={applyLocation}
                         onClearSelection={() => applyLocation(null)}
@@ -420,7 +448,10 @@ export function VendingRequestForm({
                                 id="switch_reason"
                                 value={form.data.switch_reason}
                                 onChange={(e) =>
-                                    form.setData('switch_reason', e.target.value)
+                                    form.setData(
+                                        'switch_reason',
+                                        e.target.value,
+                                    )
                                 }
                                 rows={2}
                             />
@@ -480,7 +511,7 @@ export function VendingRequestForm({
             <div className="flex flex-wrap gap-3">
                 <Button type="submit" disabled={form.processing}>
                     <Save className="h-4 w-4" />
-                    {form.processing ? 'Saving…' : 'Create request'}
+                    {submitLabel(form.processing, isEditing)}
                 </Button>
                 {onCancel ? (
                     <Button type="button" variant="outline" onClick={onCancel}>

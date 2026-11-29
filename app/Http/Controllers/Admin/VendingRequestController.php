@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\VendingRequest\StoreVendingRequestRequest;
+use App\Http\Requests\Admin\VendingRequest\UpdateVendingRequestDetailsRequest;
 use App\Http\Requests\VendingRequest\UpdateVendingRequestRequest;
 use App\Models\LocationType;
 use App\Models\VendingRequest;
@@ -43,19 +44,29 @@ class VendingRequestController extends Controller
     {
         return Inertia::render('admin/vending-requests/create', [
             'defaultPrice' => (int) config('leads.price'),
-            'locationTypes' => LocationType::query()
-                ->where('is_active', true)
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->pluck('name')
-                ->values()
-                ->all(),
-            'placements' => VendingRequest::PLACEMENTS,
-            'machineInterests' => VendingRequest::MACHINE_INTERESTS,
-            'machineCounts' => VendingRequest::MACHINE_COUNTS,
-            'existingVending' => VendingRequest::EXISTING_VENDING,
-            'yesNoOptions' => VendingRequest::YES_NO,
+            ...$this->formOptions(),
         ]);
+    }
+
+    public function edit(VendingRequest $vendingRequest): Response
+    {
+        $this->vendingRequests->prepareForAdminShow($vendingRequest);
+
+        return Inertia::render('admin/vending-requests/edit', [
+            'vendingRequest' => $vendingRequest,
+            ...$this->formOptions($vendingRequest),
+        ]);
+    }
+
+    public function updateDetails(
+        UpdateVendingRequestDetailsRequest $request,
+        VendingRequest $vendingRequest,
+    ): RedirectResponse {
+        $this->vendingRequests->updateDetails($vendingRequest, $request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lead details updated.']);
+
+        return redirect()->route('admin.vending-requests.show', $vendingRequest);
     }
 
     public function store(StoreVendingRequestRequest $request): RedirectResponse
@@ -99,5 +110,35 @@ class VendingRequestController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Request deleted.']);
 
         return redirect()->route('admin.vending-requests.index');
+    }
+
+    /**
+     * The choices of the request form. When editing, the lead's saved values are offered too, even
+     * if they are no longer in the current lists.
+     *
+     * @return array<string, list<string>>
+     */
+    private function formOptions(?VendingRequest $lead = null): array
+    {
+        $with = fn (array $options, array $saved): array => array_values(array_unique([
+            ...$options,
+            ...array_filter($saved),
+        ]));
+
+        $locationTypes = LocationType::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->pluck('name')
+            ->all();
+
+        return [
+            'locationTypes' => $with($locationTypes, [$lead?->location_type]),
+            'placements' => $with(VendingRequest::PLACEMENTS, [$lead?->placement]),
+            'machineInterests' => $with(VendingRequest::MACHINE_INTERESTS, $lead?->machine_interests ?? []),
+            'machineCounts' => $with(VendingRequest::MACHINE_COUNTS, [$lead?->machine_count]),
+            'existingVending' => $with(VendingRequest::EXISTING_VENDING, [$lead?->existing_vending]),
+            'yesNoOptions' => VendingRequest::YES_NO,
+        ];
     }
 }

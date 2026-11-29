@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Concerns\ComparesLeadLocation;
 use App\Enums\OperatorSmsStatus;
 use App\Jobs\NotifyNearbyOperatorsByEmail;
 use App\Jobs\NotifyNearbyOperatorsOfLead;
@@ -9,11 +10,15 @@ use App\Models\LeadPurchase;
 use App\Models\VendingRequest;
 use App\Services\Concerns\FiltersLeadSaleStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 class VendingRequestService
 {
-    use FiltersLeadSaleStatus;
+    use ComparesLeadLocation, FiltersLeadSaleStatus;
+
+    /** Columns an edit leaves alone when the address was not changed. */
+    private const LOCATION_FIELDS = ['address_or_zip', 'address', 'city', 'state', 'postal_code', 'latitude', 'longitude'];
 
     /**
      * @return LengthAwarePaginator<int, VendingRequest>
@@ -142,6 +147,36 @@ class VendingRequestService
             NotifyNearbyOperatorsOfLead::dispatch('vending', $vendingRequest->id);
             NotifyNearbyOperatorsByEmail::dispatch('vending', $vendingRequest->id);
         }
+
+        return $vendingRequest->refresh();
+    }
+
+    /**
+     * Correct what a lead says. Price, status and consent are never changed here, and nobody is
+     * notified, whether or not the lead has been sold.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateDetails(VendingRequest $vendingRequest, array $data): VendingRequest
+    {
+        $data = Arr::except($data, ['price', 'status', 'terms_accepted', 'sms_consent']);
+
+        if (array_key_exists('machine_interests', $data)) {
+            $data['machine_interests'] = array_values(array_unique(array_filter(
+                array_map(static fn (mixed $interest): string => trim((string) $interest), (array) $data['machine_interests']),
+                static fn (string $interest): bool => $interest !== '',
+            )));
+        }
+
+        if (($data['existing_vending'] ?? '') === 'No') {
+            $data['switch_reason'] = null;
+        }
+
+        $data = $this->locationIsUnchanged($vendingRequest, $data)
+            ? Arr::except($data, self::LOCATION_FIELDS)
+            : $this->normalizeLocation($data);
+
+        $vendingRequest->update($data);
 
         return $vendingRequest->refresh();
     }

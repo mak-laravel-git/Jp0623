@@ -3,52 +3,76 @@ import { useForm } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
-import {
-    LocationAutocomplete,
-    type LocationSuggestion,
-} from '@/components/location/location-autocomplete';
+import { LocationAutocomplete } from '@/components/location/location-autocomplete';
+import type { LocationSuggestion } from '@/components/location/location-autocomplete';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { savedLeadLocation } from '@/lib/lead-location';
+import type { AdminCoffeeServiceRequest } from '@/types/admin';
 
 type CoffeeServiceRequestFormProps = {
     action: UrlMethodPair;
     defaultPrice: number;
+    /** The lead being edited. Without it the form creates a new request. */
+    lead?: AdminCoffeeServiceRequest;
     onCancel?: () => void;
 };
+
+function toCoordinate(value: string | null | undefined): number | null {
+    return value === null || value === undefined ? null : Number(value);
+}
+
+function submitLabel(processing: boolean, isEditing: boolean): string {
+    if (processing) {
+        return 'Saving…';
+    }
+
+    return isEditing ? 'Save changes' : 'Create request';
+}
 
 export function CoffeeServiceRequestForm({
     action,
     defaultPrice,
+    lead,
     onCancel,
 }: CoffeeServiceRequestFormProps) {
+    const isEditing = lead !== undefined;
     const form = useForm(action, {
-        business_name: '',
-        zip_code: '',
-        address: null as string | null,
-        city: '',
-        state: '',
-        postal_code: null as string | null,
-        latitude: null as number | null,
-        longitude: null as number | null,
-        contact_name: '',
-        phone: '',
-        email: '',
-        notes: '',
+        business_name: lead?.business_name ?? '',
+        zip_code: lead?.zip_code ?? '',
+        address: lead?.address ?? (null as string | null),
+        city: lead?.city ?? '',
+        state: lead?.state ?? '',
+        postal_code: lead?.postal_code ?? (null as string | null),
+        latitude: toCoordinate(lead?.latitude),
+        longitude: toCoordinate(lead?.longitude),
+        contact_name: lead?.contact_name ?? '',
+        phone: lead?.phone ?? '',
+        email: lead?.email ?? '',
+        notes: lead?.notes ?? '',
         price: defaultPrice,
     });
 
-    const [locationQuery, setLocationQuery] = useState('');
+    const savedLabel = lead
+        ? [lead.address, lead.city, lead.state, lead.postal_code]
+              .filter(Boolean)
+              .join(', ') || lead.zip_code
+        : '';
+    const [locationQuery, setLocationQuery] = useState(savedLabel);
     const [selectedLocation, setSelectedLocation] =
-        useState<LocationSuggestion | null>(null);
+        useState<LocationSuggestion | null>(() =>
+            savedLeadLocation(lead, savedLabel),
+        );
 
     function applyLocation(suggestion: LocationSuggestion | null) {
         setSelectedLocation(suggestion);
         setLocationQuery(suggestion?.label ?? '');
         form.setData((data) => ({
             ...data,
-            zip_code: suggestion?.postal_code ?? suggestion?.label ?? '',
+            // Without a postal code the server fills this from the city and state.
+            zip_code: suggestion?.postal_code ?? '',
             address: suggestion?.address ?? null,
             city: suggestion?.city ?? '',
             state: suggestion?.state ?? '',
@@ -63,7 +87,8 @@ export function CoffeeServiceRequestForm({
         form.transform((data) => ({
             ...data,
             notes: data.notes || null,
-            price: Number(data.price),
+            // The price of an existing lead is changed on its details page.
+            price: isEditing ? undefined : Number(data.price),
         }));
         form.submit({ preserveScroll: true });
     }
@@ -84,20 +109,25 @@ export function CoffeeServiceRequestForm({
                     <InputError message={form.errors.business_name} />
                 </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="price">Lead price (USD)</Label>
-                    <Input
-                        id="price"
-                        type="number"
-                        min={1}
-                        value={form.data.price}
-                        onChange={(e) =>
-                            form.setData('price', Number(e.target.value) || 0)
-                        }
-                        aria-invalid={form.invalid('price')}
-                    />
-                    <InputError message={form.errors.price} />
-                </div>
+                {isEditing ? null : (
+                    <div className="grid gap-2">
+                        <Label htmlFor="price">Lead price (USD)</Label>
+                        <Input
+                            id="price"
+                            type="number"
+                            min={1}
+                            value={form.data.price}
+                            onChange={(e) =>
+                                form.setData(
+                                    'price',
+                                    Number(e.target.value) || 0,
+                                )
+                            }
+                            aria-invalid={form.invalid('price')}
+                        />
+                        <InputError message={form.errors.price} />
+                    </div>
+                )}
 
                 <div className="grid gap-2 sm:col-span-2">
                     <LocationAutocomplete
@@ -105,10 +135,12 @@ export function CoffeeServiceRequestForm({
                         value={locationQuery}
                         selected={selectedLocation}
                         onQueryChange={(value) => {
-                            setLocationQuery(value);
                             if (selectedLocation) {
                                 applyLocation(null);
                             }
+
+                            // After clearing, so the typed text is kept.
+                            setLocationQuery(value);
                         }}
                         onSelect={applyLocation}
                         onClearSelection={() => applyLocation(null)}
@@ -172,7 +204,7 @@ export function CoffeeServiceRequestForm({
             <div className="flex flex-wrap gap-3">
                 <Button type="submit" disabled={form.processing}>
                     <Save className="h-4 w-4" />
-                    {form.processing ? 'Saving…' : 'Create request'}
+                    {submitLabel(form.processing, isEditing)}
                 </Button>
                 {onCancel ? (
                     <Button type="button" variant="outline" onClick={onCancel}>

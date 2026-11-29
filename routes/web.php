@@ -340,6 +340,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware(['permission:'.PermissionEnum::VENDING_REQUESTS_CREATE->value, HandlePrecognitiveRequests::class]);
             Route::get('vending-requests/{vending_request}', 'show')->name('vending-requests.show')
                 ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_VIEW->value);
+            Route::get('vending-requests/{vending_request}/edit', 'edit')->name('vending-requests.edit')
+                ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value);
+            Route::put('vending-requests/{vending_request}/details', 'updateDetails')->name('vending-requests.details.update')
+                ->middleware(['permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value, HandlePrecognitiveRequests::class]);
             Route::put('vending-requests/{vending_request}', 'update')->name('vending-requests.update')
                 ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value);
             Route::delete('vending-requests/{vending_request}', 'destroy')->name('vending-requests.destroy')
@@ -356,6 +360,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware(['permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_CREATE->value, HandlePrecognitiveRequests::class]);
             Route::get('coffee-service-requests/{coffee_service_request}', 'show')->name('coffee-service-requests.show')
                 ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_VIEW->value);
+            Route::get('coffee-service-requests/{coffee_service_request}/edit', 'edit')->name('coffee-service-requests.edit')
+                ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value);
+            Route::put('coffee-service-requests/{coffee_service_request}/details', 'updateDetails')->name('coffee-service-requests.details.update')
+                ->middleware(['permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value, HandlePrecognitiveRequests::class]);
             Route::put('coffee-service-requests/{coffee_service_request}', 'update')->name('coffee-service-requests.update')
                 ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value);
             Route::delete('coffee-service-requests/{coffee_service_request}', 'destroy')->name('coffee-service-requests.destroy')

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Concerns\ComparesLeadLocation;
 use App\Enums\OperatorSmsStatus;
 use App\Jobs\NotifyNearbyOperatorsByEmail;
 use App\Jobs\NotifyNearbyOperatorsOfLead;
@@ -9,11 +10,15 @@ use App\Models\CoffeeServiceRequest;
 use App\Models\LeadPurchase;
 use App\Services\Concerns\FiltersLeadSaleStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 class CoffeeServiceRequestService
 {
-    use FiltersLeadSaleStatus;
+    use ComparesLeadLocation, FiltersLeadSaleStatus;
+
+    /** Columns an edit leaves alone when the address was not changed. */
+    private const LOCATION_FIELDS = ['zip_code', 'address', 'city', 'state', 'postal_code', 'latitude', 'longitude'];
 
     /**
      * @return LengthAwarePaginator<int, CoffeeServiceRequest>
@@ -132,6 +137,29 @@ class CoffeeServiceRequestService
             NotifyNearbyOperatorsOfLead::dispatch('coffee', $coffeeServiceRequest->id);
             NotifyNearbyOperatorsByEmail::dispatch('coffee', $coffeeServiceRequest->id);
         }
+
+        return $coffeeServiceRequest->refresh();
+    }
+
+    /**
+     * Correct what a lead says. Price, status and consent are never changed here, and nobody is
+     * notified, whether or not the lead has been sold.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateDetails(CoffeeServiceRequest $coffeeServiceRequest, array $data): CoffeeServiceRequest
+    {
+        $data = Arr::except($data, ['price', 'status', 'terms_accepted', 'sms_consent']);
+
+        if (array_key_exists('notes', $data)) {
+            $data['notes'] = filled($data['notes']) ? trim((string) $data['notes']) : null;
+        }
+
+        $data = $this->locationIsUnchanged($coffeeServiceRequest, $data)
+            ? Arr::except($data, self::LOCATION_FIELDS)
+            : $this->normalizeLocation($data);
+
+        $coffeeServiceRequest->update($data);
 
         return $coffeeServiceRequest->refresh();
     }

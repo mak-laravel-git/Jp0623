@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CoffeeServiceRequest\StoreCoffeeServiceRequestRequest;
+use App\Http\Requests\Admin\CoffeeServiceRequest\UpdateCoffeeServiceRequestDetailsRequest;
 use App\Http\Requests\CoffeeServiceRequest\UpdateCoffeeServiceRequestRequest;
 use App\Models\CoffeeServiceRequest;
 use App\Services\CoffeeServiceRequestService;
@@ -62,6 +63,26 @@ class CoffeeServiceRequestController extends Controller
             'coffeeServiceRequest' => $coffeeServiceRequest,
             'leadBuyer' => $leadBuyer,
         ]);
+    }
+
+    public function edit(CoffeeServiceRequest $coffeeServiceRequest): Response
+    {
+        $this->coffeeServiceRequests->prepareForAdminShow($coffeeServiceRequest);
+
+        return Inertia::render('admin/coffee-service-requests/edit', [
+            'coffeeServiceRequest' => $coffeeServiceRequest,
+        ]);
+    }
+
+    public function updateDetails(
+        UpdateCoffeeServiceRequestDetailsRequest $request,
+        CoffeeServiceRequest $coffeeServiceRequest,
+    ): RedirectResponse {
+        $this->coffeeServiceRequests->updateDetails($coffeeServiceRequest, $request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lead details updated.']);
+
+        return redirect()->route('admin.coffee-service-requests.show', $coffeeServiceRequest);
     }
 
     public function update(
