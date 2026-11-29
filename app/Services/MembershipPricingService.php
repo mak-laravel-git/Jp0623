@@ -26,7 +26,10 @@ class MembershipPricingService
 
     public const TYPE_CUSTOM = 'custom';
 
-    public function __construct(private MembershipSettingsService $settings) {}
+    public function __construct(
+        private MembershipSettingsService $settings,
+        private MembershipNotifier $notifier,
+    ) {}
 
     /**
      * The custom price row for this member, matched by account first and then by email.
@@ -228,6 +231,8 @@ class MembershipPricingService
                     ? OperatorMembership::STATUS_REQUIRED
                     : $membership->status,
             ])->save();
+
+            $this->notifier->customPriceRemoved($membership, $defaultPrice);
         });
     }
 

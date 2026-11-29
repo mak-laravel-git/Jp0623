@@ -211,7 +211,7 @@ class OperatorDashboardData
     /**
      * What the member has really saved; anything missing stays empty.
      *
-     * @return array{firstName: string, lastName: string, company: string, email: string, phone: string, hasProfile: bool}
+     * @return array{firstName: string, lastName: string, company: string, email: string, phone: string, hasProfile: bool, leadAlerts: bool}
      */
     public static function account(User $user): array
     {
@@ -225,6 +225,8 @@ class OperatorDashboardData
             'email' => $user->email,
             'phone' => (string) $profile?->phone,
             'hasProfile' => $profile !== null,
+            // A profile created a moment ago has not read the column default back yet.
+            'leadAlerts' => (bool) ($profile?->email_lead_alerts ?? true),
         ];
     }
 

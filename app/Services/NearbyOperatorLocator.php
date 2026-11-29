@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\RoleEnum;
 use App\Models\OperatorProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -43,11 +44,53 @@ class NearbyOperatorLocator
             return collect();
         }
 
-        $latDelta = $effectiveMax / self::MILES_PER_DEGREE_LATITUDE;
-        $lngDenominator = max(abs(cos(deg2rad($latitude))) * self::MILES_PER_DEGREE_LATITUDE, 0.01);
-        $lngDelta = $effectiveMax / $lngDenominator;
+        return $this->measured($this->baseQuery($search), $latitude, $longitude, $effectiveMax, $minMiles, $maxMiles);
+    }
 
-        return $this->baseQuery($search)
+    /**
+     * Members within the radius who get new lead alerts by email: their email is verified and they have
+     * not switched the alerts off. Unlike text alerts, no phone number is needed.
+     *
+     * @return Collection<int, OperatorProfile>
+     */
+    public function emailRecipientsWithin(float $latitude, float $longitude, float $radiusMiles): Collection
+    {
+        if ($radiusMiles <= 0) {
+            return collect();
+        }
+
+        $query = OperatorProfile::query()
+            ->with(['user:id,name,email'])
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->where('email_lead_alerts', true)
+            ->whereHas('user', function (Builder $query): void {
+                $query->whereNotNull('email_verified_at')
+                    ->whereHas('roles', fn (Builder $roles) => $roles->where('name', RoleEnum::USER->value));
+            });
+
+        return $this->measured($query, $latitude, $longitude, $radiusMiles, 0, $radiusMiles);
+    }
+
+    /**
+     * Bounding-box prefilter, then the exact distance for each remaining profile.
+     *
+     * @param  Builder<OperatorProfile>  $query
+     * @return Collection<int, OperatorProfile>
+     */
+    private function measured(
+        Builder $query,
+        float $latitude,
+        float $longitude,
+        float $boxMiles,
+        float $minMiles,
+        ?float $maxMiles,
+    ): Collection {
+        $latDelta = $boxMiles / self::MILES_PER_DEGREE_LATITUDE;
+        $lngDenominator = max(abs(cos(deg2rad($latitude))) * self::MILES_PER_DEGREE_LATITUDE, 0.01);
+        $lngDelta = $boxMiles / $lngDenominator;
+
+        return $query
             ->whereBetween('latitude', [$latitude - $latDelta, $latitude + $latDelta])
             ->whereBetween('longitude', [$longitude - $lngDelta, $longitude + $lngDelta])
             ->orderBy('id')

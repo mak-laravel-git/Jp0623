@@ -158,11 +158,12 @@ test('the request is saved even when no email address is configured or sending f
 
     $this->actingAs($operator)->post(route('leads.purchases.issue.store', $first), issueFormData());
 
-    Mail::assertNothingQueued();
+    // The member still gets a confirmation; only the notice to the business is skipped.
+    Mail::assertNotQueued(LeadIssueReportedMail::class);
     expect(LeadIssueReport::query()->count())->toBe(1);
 
     config(['leads.issue_notification_email' => 'admin@example.com']);
-    Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('Mail server unavailable'));
+    Mail::shouldReceive('to')->atLeast()->once()->andThrow(new RuntimeException('Mail server unavailable'));
 
     $second = LeadPurchase::factory()->create(['user_id' => $operator->id]);
 

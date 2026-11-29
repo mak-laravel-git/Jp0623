@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Coffee, Trash2 } from 'lucide-react';
+import { ArrowLeft, Coffee, Pencil, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -8,8 +8,8 @@ import { LeadPriceEditor } from '@/components/admin/lead-price-editor';
 import {
     LeadBuyerNote,
     LeadSaleBadge,
-    type LeadBuyer,
 } from '@/components/admin/lead-sale-badge';
+import type { LeadBuyer } from '@/components/admin/lead-sale-badge';
 import {
     OPERATOR_SMS_COLUMN_HINT,
     OPERATOR_SMS_COLUMN_LABEL,
@@ -91,6 +91,19 @@ export default function ShowCoffeeServiceRequest({
                                 <SelectItem value="closed">Closed</SelectItem>
                             </SelectContent>
                         </Select>
+                    )}
+                    {can(PERMISSIONS.COFFEE_SERVICE_REQUESTS.EDIT) && (
+                        <Button variant="outline" asChild>
+                            <Link
+                                href={
+                                    coffeeServiceRequests.edit(
+                                        coffeeServiceRequest.id,
+                                    ).url
+                                }
+                            >
+                                <Pencil className="h-4 w-4" /> Edit
+                            </Link>
+                        </Button>
                     )}
                     {can(PERMISSIONS.COFFEE_SERVICE_REQUESTS.DELETE) && (
                         <ConfirmDeleteDialog

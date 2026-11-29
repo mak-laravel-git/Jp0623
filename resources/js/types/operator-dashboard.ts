@@ -138,4 +138,5 @@ export type OperatorAccount = {
     email: string;
     phone: string;
     hasProfile: boolean;
+    leadAlerts: boolean;
 };

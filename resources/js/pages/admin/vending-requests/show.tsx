@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Inbox, Trash2 } from 'lucide-react';
+import { ArrowLeft, Inbox, Pencil, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -7,10 +7,9 @@ import { ConfirmDeleteDialog } from '@/components/admin/confirm-delete-dialog';
 import { LeadPriceEditor } from '@/components/admin/lead-price-editor';
 import {
     LeadBuyerNote,
-    LeadSaleBadge
-    
+    LeadSaleBadge,
 } from '@/components/admin/lead-sale-badge';
-import type {LeadBuyer} from '@/components/admin/lead-sale-badge';
+import type { LeadBuyer } from '@/components/admin/lead-sale-badge';
 import {
     OPERATOR_SMS_COLUMN_HINT,
     OPERATOR_SMS_COLUMN_LABEL,
@@ -74,6 +73,17 @@ export default function ShowVendingRequest({
                             {vendingRequest.status === 'new'
                                 ? 'Mark reviewed'
                                 : 'Mark new'}
+                        </Button>
+                    )}
+                    {can(PERMISSIONS.VENDING_REQUESTS.EDIT) && (
+                        <Button variant="outline" asChild>
+                            <Link
+                                href={
+                                    vendingRequests.edit(vendingRequest.id).url
+                                }
+                            >
+                                <Pencil className="h-4 w-4" /> Edit
+                            </Link>
                         </Button>
                     )}
                     {can(PERMISSIONS.VENDING_REQUESTS.DELETE) && (

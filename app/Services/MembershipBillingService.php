@@ -17,6 +17,7 @@ class MembershipBillingService
         private MembershipSettingsService $settings,
         private MembershipPricingService $pricing,
         private SquareClient $square,
+        private MembershipNotifier $notifier,
     ) {}
 
     /**
@@ -69,19 +70,29 @@ class MembershipBillingService
 
         foreach ($due as $membership) {
             try {
-                $this->chargeMembership($membership);
-                $charged++;
+                $payment = $this->chargeMembership($membership);
             } catch (SquarePaymentException $exception) {
                 $this->markPastDue($membership, $exception);
+                $this->notifyRenewalFailed($membership, $exception->detail ?? $exception->getMessage());
                 $failed++;
+
+                continue;
             } catch (\Throwable $exception) {
                 Log::error('membership.billing.unexpected', [
                     'membership_id' => $membership->id,
                     'message' => $exception->getMessage(),
                 ]);
                 $this->markPastDue($membership, null, $exception->getMessage());
+                // The technical message stays in the log, not in an email.
+                $this->notifyRenewalFailed($membership, 'Unexpected error, see the application log.');
                 $failed++;
+
+                continue;
             }
+
+            // Outside the try: a notification problem must never mark a paid membership past due.
+            $charged++;
+            $this->notifier->paymentReceived($payment, renewal: true);
         }
 
         return compact('charged', 'failed', 'skipped');
@@ -198,14 +209,30 @@ class MembershipBillingService
      */
     private function endMembershipsWithoutAutoRenew(): void
     {
-        OperatorMembership::query()
+        $over = fn () => OperatorMembership::query()
             ->where('status', OperatorMembership::STATUS_ACTIVE)
             ->where('auto_renew', false)
-            ->where('current_period_end', '<=', now())
-            ->update([
+            ->where('current_period_end', '<=', now());
+
+        foreach ($over()->with('user')->get() as $membership) {
+            $canceled = $over()->whereKey($membership->id)->update([
                 'status' => OperatorMembership::STATUS_CANCELED,
                 'canceled_at' => now(),
             ]);
+
+            if ($canceled === 1) {
+                $this->notifier->ended($membership);
+            }
+        }
+    }
+
+    private function notifyRenewalFailed(OperatorMembership $membership, string $reason): void
+    {
+        $price = $membership->user !== null
+            ? $this->pricing->priceFor($membership->user)
+            : $this->settings->monthlyPrice();
+
+        $this->notifier->renewalFailed($membership, $price, $reason);
     }
 
     private function markPastDue(

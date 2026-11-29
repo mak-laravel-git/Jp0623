@@ -3,14 +3,12 @@
 namespace App\Services;
 
 use App\Enums\RouteInquiryStatus;
+use App\Mail\Notices\RouteInquiryConfirmationMail;
 use App\Mail\RouteInquiryReceivedMail;
 use App\Models\RouteListing;
 use App\Models\RouteListingInquiry;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 class RouteListingInquiryService
 {
@@ -18,6 +16,8 @@ class RouteListingInquiryService
      * Seconds during which an identical inquiry (same member, listing and message) is treated as a double submit.
      */
     private const DUPLICATE_WINDOW_SECONDS = 60;
+
+    public function __construct(private NotificationMailer $mailer) {}
 
     /**
      * @return LengthAwarePaginator<int, RouteListingInquiry>
@@ -76,7 +76,16 @@ class RouteListingInquiryService
             'status' => RouteInquiryStatus::PENDING,
         ]);
 
-        $this->notifyBusiness($inquiry);
+        // A missing address or a mail failure never undoes the saved inquiry.
+        $this->mailer->toAdmins(
+            new RouteInquiryReceivedMail($inquiry),
+            config('route-listings.inquiry_notification_email'),
+        );
+        // To the account's own address, not the one typed in the form.
+        $this->mailer->toUser($member->email, new RouteInquiryConfirmationMail(
+            reference: $inquiry->listing_reference,
+            city: (string) $inquiry->listing_city,
+        ));
 
         return $inquiry;
     }
@@ -86,27 +95,5 @@ class RouteListingInquiryService
         $inquiry->update(['status' => $status]);
 
         return $inquiry->refresh();
-    }
-
-    /**
-     * A missing address or a mail failure must never undo the saved inquiry.
-     */
-    private function notifyBusiness(RouteListingInquiry $inquiry): void
-    {
-        $recipient = config('route-listings.inquiry_notification_email');
-
-        if (! is_string($recipient) || trim($recipient) === '') {
-            Log::warning('Route inquiry saved but no notification email is configured (ROUTE_INQUIRY_NOTIFICATION_EMAIL).', [
-                'inquiry_id' => $inquiry->id,
-            ]);
-
-            return;
-        }
-
-        try {
-            Mail::to($recipient)->queue(new RouteInquiryReceivedMail($inquiry));
-        } catch (Throwable $exception) {
-            report($exception);
-        }
     }
 }

@@ -9,6 +9,8 @@ use App\Enums\LeadRefundStatus;
 use App\Enums\LeadRefundType;
 use App\Exceptions\Payments\SquarePaymentException;
 use App\Mail\LeadRefundedMail;
+use App\Mail\Notices\AdminCardRefundFailedMail;
+use App\Mail\Notices\CardRefundCompletedMail;
 use App\Models\LeadIssueReport;
 use App\Models\LeadPurchase;
 use App\Models\LeadRefund;
@@ -34,6 +36,7 @@ class LeadRefundService
         private SquareClient $square,
         private CreditService $credits,
         private ReceiptService $receipts,
+        private NotificationMailer $mailer,
     ) {}
 
     /**
@@ -248,7 +251,13 @@ class LeadRefundService
             }
         }
 
+        $previous = $refund->status;
+
         $refund->forceFill($attributes)->save();
+
+        if ($refund->status !== $previous) {
+            $this->notifyCardRefundOutcome($refund);
+        }
 
         return $refund;
     }
@@ -280,6 +289,8 @@ class LeadRefundService
                 'failure_message' => mb_substr($exception->detail ?? $exception->getMessage(), 0, 500),
             ])->save();
 
+            $this->notifyCardRefundOutcome($refund);
+
             return $refund;
         }
 
@@ -296,6 +307,40 @@ class LeadRefundService
         $refund->forceFill(['status' => LeadRefundStatus::PENDING, 'failure_message' => null])->save();
 
         return $this->sendCardRefund($refund);
+    }
+
+    /**
+     * The admins hear about a failed card refund once; the member hears when such a refund later goes
+     * through. A card refund that works the first time needs neither: the refund email covers it.
+     */
+    private function notifyCardRefundOutcome(LeadRefund $refund): void
+    {
+        $failed = $refund->status === LeadRefundStatus::FAILED && $refund->failure_notified_at === null;
+        $recovered = $refund->status === LeadRefundStatus::COMPLETED && $refund->failure_notified_at !== null;
+
+        if (! $failed && ! $recovered) {
+            return;
+        }
+
+        $refund->forceFill(['failure_notified_at' => $failed ? now() : null])->save();
+
+        $reference = (string) $refund->report?->lead_reference;
+
+        if ($failed) {
+            $this->mailer->toAdmins(new AdminCardRefundFailedMail(
+                reference: $reference,
+                member: (string) $refund->user?->name,
+                amount: (int) $refund->card_amount,
+                reason: (string) $refund->failure_message,
+            ));
+
+            return;
+        }
+
+        $this->mailer->toUser($refund->user?->email, new CardRefundCompletedMail(
+            reference: $reference,
+            amount: (int) $refund->card_amount,
+        ));
     }
 
     /**

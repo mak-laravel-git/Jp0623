@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Enums\LeadRefundStatus;
 use App\Models\LeadRefund;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -31,8 +32,10 @@ class LeadRefundedMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
+        $outcome = $this->cardRefundSettled() ? 'was refunded' : 'was approved for a refund';
+
         return new Envelope(
-            subject: "Your returned lead {$this->refund->report->lead_reference} was refunded",
+            subject: "Your returned lead {$this->refund->report->lead_reference} {$outcome}",
         );
     }
 
@@ -44,7 +47,17 @@ class LeadRefundedMail extends Mailable implements ShouldQueue
                 'refund' => $this->refund,
                 'report' => $this->refund->report,
                 'refundsUrl' => route('leads.refunds'),
+                'cardRefundSettled' => $this->cardRefundSettled(),
+                'cardRefundFailed' => $this->refund->status === LeadRefundStatus::FAILED,
             ],
         );
+    }
+
+    /**
+     * Whether nothing is still waiting to go back to the card. Read when the mail is sent.
+     */
+    private function cardRefundSettled(): bool
+    {
+        return $this->refund->card_amount === 0 || $this->refund->status === LeadRefundStatus::COMPLETED;
     }
 }

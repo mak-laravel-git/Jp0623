@@ -118,6 +118,9 @@ enum PermissionEnum: string
     case OFFICE_COFFEE_FAQS_EDIT = 'office-coffee-faqs.edit';
     case OFFICE_COFFEE_FAQS_DELETE = 'office-coffee-faqs.delete';
 
+    // EMAIL NOTIFICATION SETTINGS
+    case NOTIFICATION_SETTINGS_EDIT = 'notification-settings.edit';
+
     // MICRO MARKET FAQS
     case MICRO_MARKET_FAQS_INDEX = 'micro-market-faqs.index';
     case MICRO_MARKET_FAQS_CREATE = 'micro-market-faqs.create';
@@ -299,6 +302,8 @@ enum PermissionEnum: string
             self::OFFICE_COFFEE_FAQS_CREATE,
             self::OFFICE_COFFEE_FAQS_EDIT,
             self::OFFICE_COFFEE_FAQS_DELETE => 'Office Coffee FAQs',
+
+            self::NOTIFICATION_SETTINGS_EDIT => 'Email Notification Settings',
 
             self::MICRO_MARKET_FAQS_INDEX,
             self::MICRO_MARKET_FAQS_CREATE,

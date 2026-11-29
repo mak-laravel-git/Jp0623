@@ -73,7 +73,12 @@ export default function EditMembershipSettings({
         mode: settings.mode,
         monthly_price: settings.monthly_price,
         grace_days: settings.grace_days,
+        notify_members: true,
     });
+    // Members are only emailed when the mode or the price really changes.
+    const changesPricing =
+        form.data.mode !== settings.mode ||
+        form.data.monthly_price !== settings.monthly_price;
 
     function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
@@ -159,6 +164,27 @@ export default function EditMembershipSettings({
                             />
                             <InputError message={form.errors.monthly_price} />
                         </div>
+
+                        {changesPricing ? (
+                            <label className="flex items-start gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    className="mt-1"
+                                    checked={form.data.notify_members}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'notify_members',
+                                            event.target.checked,
+                                        )
+                                    }
+                                />
+                                <span>
+                                    Email affected members about this change.
+                                    Members with a custom price are not
+                                    emailed.
+                                </span>
+                            </label>
+                        ) : null}
 
                         <Button type="submit" disabled={form.processing}>
                             <Save className="h-4 w-4" />

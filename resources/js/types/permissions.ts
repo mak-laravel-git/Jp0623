@@ -129,6 +129,9 @@ export const PERMISSIONS = {
         EDIT: 'office-coffee-faqs.edit',
         DELETE: 'office-coffee-faqs.delete',
     },
+    NOTIFICATION_SETTINGS: {
+        EDIT: 'notification-settings.edit',
+    },
     MICRO_MARKET_FAQS: {
         INDEX: 'micro-market-faqs.index',
         CREATE: 'micro-market-faqs.create',

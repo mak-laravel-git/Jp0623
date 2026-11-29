@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, Inbox, Plus, Search, Trash2 } from 'lucide-react';
+import { Eye, Inbox, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
@@ -260,6 +260,28 @@ export default function VendingRequestsIndex({
                                                                 title="View"
                                                             >
                                                                 <Eye className="h-4 w-4" />
+                                                            </Link>
+                                                        </Button>
+                                                    )}
+                                                    {can(
+                                                        PERMISSIONS
+                                                            .VENDING_REQUESTS
+                                                            .EDIT,
+                                                    ) && (
+                                                        <Button
+                                                            asChild
+                                                            variant="ghost"
+                                                            size="icon"
+                                                        >
+                                                            <Link
+                                                                href={
+                                                                    vendingRequests.edit(
+                                                                        request.id,
+                                                                    ).url
+                                                                }
+                                                                title="Edit"
+                                                            >
+                                                                <Pencil className="h-4 w-4" />
                                                             </Link>
                                                         </Button>
                                                     )}

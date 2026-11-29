@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\MembershipCustomPriceController;
 use App\Http\Controllers\Admin\MembershipPriceHistoryController;
 use App\Http\Controllers\Admin\MembershipSettingController;
 use App\Http\Controllers\Admin\MicroMarketFaqController;
+use App\Http\Controllers\Admin\NotificationSettingController;
 use App\Http\Controllers\Admin\OfficeCoffeeFaqController;
 use App\Http\Controllers\Admin\OperatorSmsController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
@@ -173,6 +174,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('account/phone', [AccountController::class, 'updatePhone'])
         ->middleware('throttle:10,1,account-phone')
         ->name('account.phone.update');
+    Route::put('account/lead-alerts', [AccountController::class, 'updateLeadAlerts'])
+        ->middleware('throttle:20,1,account-lead-alerts')
+        ->name('account.lead-alerts.update');
     Route::get('account/two-factor', [AccountController::class, 'twoFactor'])
         ->middleware('password.confirm')
         ->name('account.two-factor');
@@ -336,6 +340,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware(['permission:'.PermissionEnum::VENDING_REQUESTS_CREATE->value, HandlePrecognitiveRequests::class]);
             Route::get('vending-requests/{vending_request}', 'show')->name('vending-requests.show')
                 ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_VIEW->value);
+            Route::get('vending-requests/{vending_request}/edit', 'edit')->name('vending-requests.edit')
+                ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value);
+            Route::put('vending-requests/{vending_request}/details', 'updateDetails')->name('vending-requests.details.update')
+                ->middleware(['permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value, HandlePrecognitiveRequests::class]);
             Route::put('vending-requests/{vending_request}', 'update')->name('vending-requests.update')
                 ->middleware('permission:'.PermissionEnum::VENDING_REQUESTS_EDIT->value);
             Route::delete('vending-requests/{vending_request}', 'destroy')->name('vending-requests.destroy')
@@ -352,6 +360,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware(['permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_CREATE->value, HandlePrecognitiveRequests::class]);
             Route::get('coffee-service-requests/{coffee_service_request}', 'show')->name('coffee-service-requests.show')
                 ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_VIEW->value);
+            Route::get('coffee-service-requests/{coffee_service_request}/edit', 'edit')->name('coffee-service-requests.edit')
+                ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value);
+            Route::put('coffee-service-requests/{coffee_service_request}/details', 'updateDetails')->name('coffee-service-requests.details.update')
+                ->middleware(['permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value, HandlePrecognitiveRequests::class]);
             Route::put('coffee-service-requests/{coffee_service_request}', 'update')->name('coffee-service-requests.update')
                 ->middleware('permission:'.PermissionEnum::COFFEE_SERVICE_REQUESTS_EDIT->value);
             Route::delete('coffee-service-requests/{coffee_service_request}', 'destroy')->name('coffee-service-requests.destroy')
@@ -388,6 +400,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('permission:'.PermissionEnum::TWILIO_SETTINGS_EDIT->value);
             Route::post('twilio-settings/test', 'test')->name('twilio-settings.test')
                 ->middleware(['permission:'.PermissionEnum::TWILIO_SETTINGS_EDIT->value, 'throttle:10,1']);
+        });
+
+        // Where admin notification emails are sent.
+        Route::controller(NotificationSettingController::class)->group(function () {
+            Route::get('notification-settings', 'edit')->name('notification-settings.edit')
+                ->middleware('permission:'.PermissionEnum::NOTIFICATION_SETTINGS_EDIT->value);
+            Route::put('notification-settings', 'update')->name('notification-settings.update')
+                ->middleware('permission:'.PermissionEnum::NOTIFICATION_SETTINGS_EDIT->value);
+            Route::post('notification-settings/test', 'test')->name('notification-settings.test')
+                ->middleware(['permission:'.PermissionEnum::NOTIFICATION_SETTINGS_EDIT->value, 'throttle:5,1,notification-test']);
         });
 
         // Lead + membership payments — read-only history (refunds deferred).

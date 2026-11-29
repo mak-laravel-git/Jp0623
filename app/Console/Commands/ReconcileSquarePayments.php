@@ -49,7 +49,7 @@ class ReconcileSquarePayments extends Command
             $payment = $this->findPayment($square, $purchase, $pending, $recentPayments);
 
             if ($payment !== null) {
-                $updated = $purchases->applySquarePayment($purchase, $payment);
+                $updated = $purchases->applySquarePayment($purchase, $payment, emailFailure: true);
 
                 $updated->isPending() ? $stillPending++ : $settled++;
 
@@ -62,6 +62,7 @@ class ReconcileSquarePayments extends Command
                     'NOT_FOUND_AT_SQUARE',
                     'RECONCILE',
                     "No Square payment with reference LP-{$purchase->id} after {$giveUpAfter} minutes.",
+                    emailFailure: true,
                 );
 
                 Log::warning('square.reconcile.released', ['purchase_id' => $purchase->id]);

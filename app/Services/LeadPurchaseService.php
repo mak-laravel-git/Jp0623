@@ -9,6 +9,8 @@ use App\Exceptions\Payments\SquareNotConfiguredException;
 use App\Exceptions\Payments\SquarePaymentException;
 use App\Mail\LeadPurchasedBuyerMail;
 use App\Mail\LeadPurchasedContactMail;
+use App\Mail\Notices\AdminLeadSoldMail;
+use App\Mail\Notices\LeadPaymentFailedMail;
 use App\Models\LeadPurchase;
 use App\Models\User;
 use App\Services\Payments\SquareClient;
@@ -36,6 +38,7 @@ class LeadPurchaseService
         private SquareClient $square,
         private LeadService $leads,
         private CreditService $credits,
+        private NotificationMailer $mailer,
     ) {}
 
     /**
@@ -89,10 +92,12 @@ class LeadPurchaseService
      * releases it; anything else just records the Square ids.
      *
      * @param  array<string, mixed>  $payment
+     * @param  bool  $emailFailure  Email the member if this settles the purchase as failed. For the webhook
+     *                              and the reconcile command, where the member is not watching the screen.
      */
-    public function applySquarePayment(LeadPurchase $purchase, array $payment): LeadPurchase
+    public function applySquarePayment(LeadPurchase $purchase, array $payment, bool $emailFailure = false): LeadPurchase
     {
-        return DB::transaction(function () use ($purchase, $payment): LeadPurchase {
+        return DB::transaction(function () use ($purchase, $payment, $emailFailure): LeadPurchase {
             $locked = LeadPurchase::query()->lockForUpdate()->findOrFail($purchase->id);
 
             if (! $locked->isPending()) {
@@ -106,7 +111,13 @@ class LeadPurchaseService
             }
 
             if (in_array($status, ['FAILED', 'CANCELED'], true)) {
-                return $this->failLocked($locked, 'PAYMENT_'.$status, 'PAYMENT_STATUS', null, $status);
+                $failed = $this->failLocked($locked, 'PAYMENT_'.$status, 'PAYMENT_STATUS', null, $status);
+
+                if ($emailFailure) {
+                    $this->emailPaymentFailed($failed);
+                }
+
+                return $failed;
             }
 
             $locked->forceFill([
@@ -126,15 +137,22 @@ class LeadPurchaseService
         ?string $code,
         ?string $category = null,
         ?string $detail = null,
+        bool $emailFailure = false,
     ): LeadPurchase {
-        return DB::transaction(function () use ($purchase, $code, $category, $detail): LeadPurchase {
+        return DB::transaction(function () use ($purchase, $code, $category, $detail, $emailFailure): LeadPurchase {
             $locked = LeadPurchase::query()->lockForUpdate()->findOrFail($purchase->id);
 
             if (! $locked->isPending()) {
                 return $locked;
             }
 
-            return $this->failLocked($locked, $code, $category, $detail);
+            $failed = $this->failLocked($locked, $code, $category, $detail);
+
+            if ($emailFailure) {
+                $this->emailPaymentFailed($failed);
+            }
+
+            return $failed;
         });
     }
 
@@ -351,6 +369,23 @@ class LeadPurchaseService
         if ($contactEmail !== null && $contactEmail !== '') {
             Mail::to($contactEmail)->queue(new LeadPurchasedContactMail($purchase));
         }
+
+        $this->mailer->toAdmins(new AdminLeadSoldMail(
+            reference: LeadService::publicIdFor($purchase->leadable_type, $purchase->leadable_id),
+            buyerName: (string) $purchase->user?->name,
+            buyerEmail: (string) $buyerEmail,
+            price: (int) $purchase->price,
+            credits: (int) $purchase->credits_applied,
+        ));
+    }
+
+    private function emailPaymentFailed(LeadPurchase $purchase): void
+    {
+        $this->mailer->toUser($purchase->user?->email, new LeadPaymentFailedMail(
+            reference: LeadService::publicIdFor($purchase->leadable_type, $purchase->leadable_id),
+            price: (int) $purchase->price,
+            creditsRestored: (int) $purchase->credits_applied,
+        ));
     }
 
     private function failLocked(
