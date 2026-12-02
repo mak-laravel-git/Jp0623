@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Admin\NotificationSetting;
 
 use App\Services\NotificationSettingsService;
+use App\Support\MailRecipientFilter;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -20,7 +22,18 @@ class UpdateNotificationSettingsRequest extends FormRequest
     {
         return [
             'admin_emails' => ['present', 'array', 'max:'.NotificationSettingsService::MAX_RECIPIENTS],
-            'admin_emails.*' => ['required', 'string', 'email', 'max:255', 'distinct:ignore_case'],
+            'admin_emails.*' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                'distinct:ignore_case',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (MailRecipientFilter::isBlocked((string) $value)) {
+                        $fail('This looks like a fake or test address and cannot receive email.');
+                    }
+                },
+            ],
         ];
     }
 

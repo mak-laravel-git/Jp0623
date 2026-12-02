@@ -28,6 +28,7 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="ADMIN_NOTIFICATION_EMAIL" value=""/>
+        <env name="MAIL_BLOCKED_DOMAINS" value=""/>
         <env name="LEAD_ISSUE_NOTIFICATION_EMAIL" value=""/>
         <env name="ROUTE_INQUIRY_NOTIFICATION_EMAIL" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>

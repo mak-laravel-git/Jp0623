@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\Notices\NotificationTestMail;
 use App\Models\NotificationSetting;
 use App\Models\User;
+use App\Support\MailRecipientFilter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -88,6 +89,10 @@ class NotificationSettingsService
 
         if ($recipients === []) {
             return ['ok' => false, 'message' => 'Add an email address first, then send the test.'];
+        }
+
+        if (MailRecipientFilter::keep($recipients) === []) {
+            return ['ok' => false, 'message' => 'These addresses are blocked as fake or test addresses, so no email can be sent to them.'];
         }
 
         try {
