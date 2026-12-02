@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\MailRecipientFilter;
 use Closure;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class NotificationMailer
     {
         $email = trim((string) $email);
 
-        if ($email === '') {
+        if ($email === '' || MailRecipientFilter::isBlocked($email)) {
             return;
         }
 
@@ -68,7 +69,7 @@ class NotificationMailer
     {
         $email = trim((string) $email);
 
-        if ($email === '') {
+        if ($email === '' || MailRecipientFilter::isBlocked($email)) {
             return;
         }
 
