@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node initiate && vite build",
-    "build:ssr": "node initiate && vite build && vite build --ssr",
-    "dev": "node initiate && vite",
+    "build": "node init && node initiate && vite build",
+    "build:ssr": "node init && node initiate && vite build && vite build --ssr",
+    "dev": "node init && node initiate && vite",
     "format": "prettier --write resources/",
     "format:check": "prettier --check resources/",
     "lint": "eslint . --fix",
